@@ -109,7 +109,7 @@ function renderDetail(){const r=computed.find(v=>v.code===selectedCode);if(!r){$
 function profiles(){try{const a=JSON.parse(localStorage.getItem('jq5a_named_profiles_v102')||'{}');return a&&typeof a==='object'&&!Array.isArray(a)?a:{}}catch{return {}}}
 function renderSavedProfiles(){const saved=profiles();$('#savedProfiles').innerHTML=Object.entries(saved).map(([name,values])=>`<div class="saved-profile"><span>★ ${esc(name)}</span><button data-load-name="${esc(name)}">適用</button></div>`).join('')||'<div class="muted">保存済みの設定はありません。</div>';$$('[data-load-name]').forEach(btn=>btn.onclick=()=>{const p=profiles()[btn.dataset.loadName];if(p)applyPreset(p)})}
 function saveProfile(){const name=$('#presetName').value.trim(),msg=$('#profileNotice');if(!name||name.length>60){msg.textContent='設定名を入力してください（60文字以内）。';return}const all=profiles();if(name in all||name in PRESETS){msg.textContent='同名の設定が存在します。別名で保存してください。';return}all[name]=weights();try{localStorage.setItem('jq5a_named_profiles_v102',JSON.stringify(all));msg.textContent=`「${name}」をこの携帯に保存しました。`;$('#presetName').value='';renderSavedProfiles()}catch(e){msg.textContent='保存できませんでした。ブラウザの保存設定を確認してください。'}}
-function renderUpdate(){const s=DATA||{};const items=[['配信された企業',`${s.rows?.length??0}社`],['分析基準日',s.asOf||'未取得'],['携帯用データ生成日時',String(s.generatedAt||'未取得').replace('T',' ')],['元のファイル','PCの scores_latest.csv'],['配信方式','AES-GCM暗号化'],['更新操作','PC版で実施']];$('#updateMeta').innerHTML=items.map(([k,v])=>`<div class="meta-row"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}
+function renderUpdate(){const s=DATA||{};const items=[['配信された企業',`${s.rows?.length??0}社`],['分析基準日',s.asOf||'未取得'],['携帯用データ生成日時',String(s.generatedAt||'未取得').replace('T',' ')],['元のファイル','PCの scores_latest.csv'],['配信方式','AES-GCM暗号化'],['更新操作','PC版で実施']];try{items.push(...freshRows())}catch(e){}$('#updateMeta').innerHTML=items.map(([k,v])=>`<div class="meta-row"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}
 function buildControls(){
  const w=builtInSettings();$('#weights').innerHTML=AXES.map(([k,l])=>`<label class="weight-row"><span>${esc(l)}</span><input id="w_${k}" type="range" min="0" max="100" step="5" value="${Math.max(0,Math.min(100,w[k]??0))}"><span id="wv_${k}" class="weight-value">${w[k]??0}</span></label>`).join('');for(const [k]of AXES){$('#w_'+k).addEventListener('input',e=>{$('#wv_'+k).textContent=e.target.value;updateTotal();recalc()})}
  $('#presetButtons').innerHTML=Object.keys(PRESETS).map((name,i)=>`<button data-built-in="${i}">${esc(name)}</button>`).join('');$$('[data-built-in]').forEach(b=>b.onclick=()=>applyPreset(PRESETS[Object.keys(PRESETS)[Number(b.dataset.builtIn)]]));
@@ -126,8 +126,86 @@ function buildControls(){
  $$('[data-goto]').forEach(b=>b.onclick=()=>navigate(b.dataset.goto));
  renderSavedProfiles();updateTotal();
 }
-async function unlock(){const msg=$('#loginError');msg.textContent='';try{DATA=await decrypt($('#password').value);if(!Array.isArray(DATA.rows))throw Error('データの形式が不正です');$('#password').value='';$('#lock').classList.add('hidden');$('#app').classList.remove('hidden');$('#meta').textContent=`基準日 ${DATA.asOf||'未取得'} ／ 配信 ${String(DATA.generatedAt||'').replace('T',' ')}`;buildControls();recalc();navigate('home')}catch(e){msg.textContent='パスワードが違うか、配信データを開けません。'+(String(e.message).includes('配信データ')?' data.binを確認してください。':'')}}
-$('#unlock').onclick=unlock;$('#password').addEventListener('keydown',e=>{if(e.key==='Enter')unlock()});$('#logout').onclick=()=>{DATA=null;computed=[];$('#app').classList.add('hidden');$('#lock').classList.remove('hidden')};
+async function unlock(){const msg=$('#loginError');msg.textContent='';try{DATA=await decrypt($('#password').value);if(!Array.isArray(DATA.rows))throw Error('データの形式が不正です');$('#password').value='';$('#lock').classList.add('hidden');$('#app').classList.remove('hidden');$('#meta').textContent=`基準日 ${DATA.asOf||'未取得'} ／ 配信 ${String(DATA.generatedAt||'').replace('T',' ')}`;buildControls();recalc();navigate('home');try{freshOnUnlock()}catch(e2){}}catch(e){msg.textContent='パスワードが違うか、配信データを開けません。'+(String(e.message).includes('配信データ')?' data.binを確認してください。':'')}}
+$('#unlock').onclick=unlock;$('#password').addEventListener('keydown',e=>{if(e.key==='Enter')unlock()});$('#logout').onclick=()=>{DATA=null;computed=[];$('#app').classList.add('hidden');$('#lock').classList.remove('hidden');try{freshOnLock()}catch(e2){}};
 // 旧版のローカルストレージに平文で保存されていた閲覧パスワードは破棄する。
 try{localStorage.removeItem('jq5a_pw')}catch{}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ===== 2026-11-29 追加：今出ている物が最新かどうかを、どの画面でも分かるようにする =====
+   ・この携帯が持っている物の「株価の日」と「作成の日時」を、いつも一番上に出す
+   ・公開中の物の日時（build_info.json＝暗号化していない小さなファイル）を取りに行って、比べる
+   ・株価の日の後に過ぎた平日を数える（今日の分は平日の16時から数える。祝日は見分けない）
+   ・パスワードは今までどおり端末に残さない。入れ替える時は読み直して、パスワードを入れ直す
+   ここで失敗しても、今までの画面は止めない（呼ぶ所は全部 try で囲む）。 */
+const FRESH={pub:null,ok:null,at:'',busy:false,manual:false,lastTry:0};
+const FRESH_WD=['日','月','火','水','木','金','土'],FRESH_CLOSE_MIN=16*60,FRESH_GAP_MS=20000,FRESH_MAX_DAYS=60;
+function fYmd(s){const m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(s??''));return m?[Number(m[1]),Number(m[2]),Number(m[3])]:null}
+function fDayNo(p){return Math.round(Date.UTC(p[0],p[1]-1,p[2])/86400000)}
+function fDayLabel(n){const d=new Date(n*86400000);return `${d.getUTCMonth()+1}/${d.getUTCDate()}（${FRESH_WD[d.getUTCDay()]}）`}
+function fDay(s){const p=fYmd(s);return p?fDayLabel(fDayNo(p)):'未取得'}
+function fStamp(s){const p=fYmd(s);if(!p)return '未取得';const t=/[T ](\d{1,2}):(\d{2})/.exec(String(s));return fDayLabel(fDayNo(p))+(t?`${t[1].padStart(2,'0')}:${t[2]}`:'')}
+/* 今の日本の日付と時刻（携帯の時計の地域が日本でなくても、日本の時刻で数える） */
+function fNow(){const d=new Date(Date.now()+9*3600000);return {day:Math.floor(d.getTime()/86400000),hm:d.getUTCHours()*60+d.getUTCMinutes(),label:`${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}`}}
+function fIsWeekday(n){const w=new Date(n*86400000).getUTCDay();return w>=1&&w<=5}
+/* 株価の日の後に過ぎた平日（＝入っていない平日）。今日は、平日の16時を過ぎてから数える */
+function fMissing(asOf){const p=fYmd(asOf);if(!p)return null;const now=fNow();let last=now.day;if(!(fIsWeekday(last)&&now.hm>=FRESH_CLOSE_MIN))last-=1;const days=[];for(let d=fDayNo(p)+1;d<=last&&days.length<FRESH_MAX_DAYS;d++)if(fIsWeekday(d))days.push(d);return {days,todayOnly:days.length===1&&days[0]===now.day}}
+function fMissText(m){if(!m||!m.days.length)return '';const a=fDayLabel(m.days[0]);if(m.todayOnly)return `今日 ${a}の分`;if(m.days.length===1)return `${a}の分`;return `${a}から ${m.days.length>=FRESH_MAX_DAYS?FRESH_MAX_DAYS+'日ぶん以上':m.days.length+'日ぶん'}`}
+function fStatus(asOf){const m=fMissing(asOf);if(!m)return {cls:'',pill:'日付なし',m};if(!m.days.length)return {cls:'ok',pill:'最新',m};if(m.todayOnly)return {cls:'wait',pill:'今日の分はまだ',m};return {cls:'old',pill:`平日${m.days.length>=FRESH_MAX_DAYS?FRESH_MAX_DAYS+'日以上':m.days.length+'日ぶん'}古い`,m}}
+function fNewer(){return !!(DATA&&FRESH.pub&&String(FRESH.pub.generatedAt)>String(DATA.generatedAt||''))}
+function fHoliday(m){return m&&m.days.length&&!m.todayOnly?'祝日も平日に数えています。':''}
+function fLockDom(){if($('#lockFresh'))return;const card=$('.lock-card');if(!card)return;const d=document.createElement('div');d.id='lockFresh';d.className='lock-fresh';const err=$('#loginError');if(err&&err.parentNode===card)card.insertBefore(d,err);else card.appendChild(d)}
+function fDom(){
+ const meta=$('#meta');
+ if(meta&&!$('#fresh')){const box=document.createElement('div');box.id='fresh';box.className='fresh';box.setAttribute('role','status');
+  box.innerHTML='<button id="freshMain" class="fresh-main" type="button" aria-label="公開中の物と比べ直す"><span id="freshPill" class="fresh-pill"></span><span id="freshDates" class="fresh-dates"></span></button><div id="freshNote" class="fresh-note"></div><button id="freshNew" class="fresh-new hidden" type="button"></button>';
+  meta.insertAdjacentElement('afterend',box);meta.classList.add('hidden');
+  $('#freshMain').onclick=()=>freshCheck(true,true);$('#freshNew').onclick=()=>location.reload()}
+ const rb=$('#reloadData');
+ if(rb&&!$('#freshNow')){const b=document.createElement('button');b.id='freshNow';b.type='button';b.className='wide-btn secondary';b.textContent='公開中の物と今すぐ比べる';rb.insertAdjacentElement('beforebegin',b);b.onclick=()=>freshCheck(true,true)}
+}
+function fLockRender(){const box=$('#lockFresh');if(!box)return;const p=FRESH.pub;
+ if(!p){box.textContent=FRESH.ok===false?'公開中のデータの日付を取れません（通信できません）。':'公開中のデータの日付を確かめています…';return}
+ const st=fStatus(p.asOf),miss=fMissText(st.m);
+ box.innerHTML=`<b>公開中のデータ：株価の日 ${esc(fDay(p.asOf))}</b>作成 ${esc(fStamp(p.generatedAt))}<br>`+esc((!st.m?'':!st.m.days.length?'最新です。':`${miss}が、まだ公開されていません。`+fHoliday(st.m))+(FRESH.ok===false?'今は通信できません。':''))}
+function freshRows(){const p=FRESH.pub;const res=!p?(FRESH.ok===false?'比べられません（通信できません）':'まだ比べていません'):(fNewer()?'新しい物が公開されています':'この携帯の物と同じです')+(FRESH.ok===false?'（今は通信できません）':'');
+ return [['公開中の物：株価の日',p?fDay(p.asOf):'未確認'],['公開中の物：作成の日時',p?fStamp(p.generatedAt):'未確認'],['比べた結果',res],['比べた時刻',FRESH.at||'—']]}
+function freshRender(){try{
+ fLockRender();
+ if(!DATA||!$('#fresh'))return;
+ const st=fStatus(DATA.asOf),newer=fNewer(),miss=fMissText(st.m),hol=fHoliday(st.m);
+ const pill=$('#freshPill'),note=$('#freshNote'),nb=$('#freshNew');
+ pill.className='fresh-pill '+(newer?'new':st.cls);pill.textContent=newer?'新しい物あり':st.pill;
+ $('#freshDates').innerHTML=`<span class="fresh-day">株価の日 ${esc(fDay(DATA.asOf))}</span><small>作成 ${esc(fStamp(DATA.generatedAt))}</small>`;
+ let t='';
+ if(FRESH.busy&&(FRESH.ok===null||FRESH.manual))t='公開中の物と比べています…';
+ else if(newer)t='';
+ else if(FRESH.ok)t=(miss?`${miss}が、まだ公開されていません`:'公開中の物と同じです')+`（${FRESH.at} に比べました）。`+hol;
+ else if(FRESH.ok===false)t='公開中の物と比べられません（通信できません）。'+(FRESH.at?`最後に比べたのは ${FRESH.at}。`:'')+(miss?`この携帯の物には、${miss}が入っていません。`+hol:'');
+ else t=miss?`この携帯の物には、${miss}が入っていません。`+hol:'';
+ note.textContent=t;note.classList.toggle('hidden',!t);
+ if(newer)nb.innerHTML=`<b>新しいデータが公開されています</b><span>株価の日 ${esc(fDay(FRESH.pub.asOf))} ／ 作成 ${esc(fStamp(FRESH.pub.generatedAt))}</span><span>ここを押すと読み直します（パスワードを入れ直します）</span>`;
+ nb.classList.toggle('hidden',!newer);
+ if(currentPage==='update')renderUpdate();
+}catch(e){}}
+async function freshCheck(force,manual){
+ const t=Date.now();if(FRESH.busy||(!force&&Math.abs(t-FRESH.lastTry)<FRESH_GAP_MS))return;
+ FRESH.busy=true;FRESH.manual=!!manual;FRESH.lastTry=t;freshRender();
+ let timer=null;
+ try{const ctl=typeof AbortController==='function'?new AbortController():null;if(ctl)timer=setTimeout(()=>ctl.abort(),12000);
+  const r=await fetch('build_info.json?t='+t,ctl?{cache:'no-store',signal:ctl.signal}:{cache:'no-store'});
+  if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();if(!j||!j.generatedAt)throw Error('形式が違います');
+  FRESH.pub={generatedAt:String(j.generatedAt),asOf:String(j.asOf??''),count:j.count};FRESH.ok=true;FRESH.at=fNow().label;
+ }catch(e){FRESH.ok=false}
+ if(timer)clearTimeout(timer);FRESH.busy=false;FRESH.manual=false;freshRender();
+}
+function freshOnUnlock(){fDom();freshRender();freshCheck(true)}
+function freshOnLock(){fLockDom();freshRender();freshCheck(false)}
+try{
+ fLockDom();freshRender();freshCheck(true);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){freshRender();freshCheck(false)}});
+ window.addEventListener('pageshow',()=>{freshRender();freshCheck(false)});
+ window.addEventListener('focus',()=>{freshRender();freshCheck(false)});
+ window.addEventListener('online',()=>freshCheck(true));
+ setInterval(()=>{if(document.visibilityState==='visible'){freshRender();freshCheck(false)}},5*60*1000);
+}catch(e){}
