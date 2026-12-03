@@ -34,7 +34,7 @@ function navigate(page){
  $$('#bottomNav button').forEach(b=>b.classList.toggle('active',b.dataset.goto===page));
  if(page==='ranking')renderRank();if(page==='list')renderList();if(page==='sector')renderSector();
  if(page==='settings')renderSavedProfiles();if(page==='update')renderUpdate();
- if(page==='home')renderHome();
+ if(page==='home')renderHome();if(page==='cards')renderCards();if(page==='card')renderCard();
  window.scrollTo({top:0,behavior:'instant'});
 }
 function weights(){return Object.fromEntries(AXES.map(([k])=>[k,Number($('#w_'+k)?.value??0)]))}
@@ -105,7 +105,7 @@ function openDetail(code,from){selectedCode=code;returnPage=from||'ranking';navi
 const IR_LABELS={ReviewStatus:'評価状態',CurrentProfitTrend:'利益傾向',EarningsCauseScore:'増減益理由',DemandOrderScore:'需要・受注',ForecastOutlookScore:'業績見通し',FutureCatalystScore:'将来材料',TimingVisibilityScore:'実現時期',ManagementCredibilityScore:'経営・計画信頼度',ShareholderReturnScore:'株主還元',RiskQualityScore:'リスクの質',ProfitReasonSummary:'増減益理由の根拠',DemandEvidence:'需要・受注の根拠',CatalystSummary:'将来材料の根拠',TimingSummary:'実現時期の根拠',ManagementPlanSummary:'経営・計画の根拠',RiskSummary:'リスクの根拠',ScenarioBreakCondition:'シナリオ崩壊条件',IRNote:'IRメモ',ReviewDate:'評価日'};
 function irDetails(detail){const rows=Object.entries(detail||{}).filter(([,v])=>v!=null&&String(v).trim());return rows.map(([key,val])=>`<div class="ir-item"><b>${esc(IR_LABELS[key]||key)}</b><span>${/^https?:\/\//.test(String(val))?`<a href="${esc(val)}" target="_blank" rel="noopener noreferrer">${esc(val)}</a>`:esc(val)}</span></div>`).join('')||'<p class="muted">この銘柄の公式IR評価本文はまだ取得されていません。</p>'}
 function priceChart(history,days=365){const raw=(history||[]).map(row=>[String(row[0]),num(row[1])]).filter(x=>x[1]!=null);const a=raw.slice(-Math.max(days,2));if(a.length<2)return '<div class="notice">対象期間の株価履歴は未取得です。架空のチャートは表示しません。</div>';const min=Math.min(...a.map(v=>v[1])),max=Math.max(...a.map(v=>v[1])),range=max-min||1;const points=a.map((v,i)=>`${(15+i*330/(a.length-1)).toFixed(2)},${(115-94*(v[1]-min)/range).toFixed(2)}`).join(' ');return `<div class="chart-wrap"><svg viewBox="0 0 360 138" role="img" aria-label="保存済み終値の推移"><path d="M15 21H345M15 68H345M15 115H345" stroke="#d6e5f9" fill="none"/><polyline points="${points}" fill="none" stroke="#0868f3" stroke-width="2.5" stroke-linejoin="round"/></svg><div class="chart-stat"><span>${esc(a[0][0])}</span><span>安値 ${nice(min)} ／ 高値 ${nice(max)}</span><span>${esc(a[a.length-1][0])}</span></div><p class="muted">保存済み終値の折れ線です。ローソク足・移動平均線ではありません。</p></div>`}
-function renderDetail(){const r=computed.find(v=>v.code===selectedCode);if(!r){$('#stockDetail').innerHTML='<div class="panel">銘柄を取得できません。</div>';return}const detailRows=[['基準終値',r.close==null?'未取得':`${nice(r.close)}円`],['目標価格',r.targetPrice==null?'未取得':`${nice(r.targetPrice)}円`],['損切り価格',r.stopPrice==null?'未取得':`${nice(r.stopPrice)}円`],['信用状態',r.creditState||'未取得'],['業種',r.industry||'未取得'],['財務判定',r.financeDecision||'未取得']];$('#stockDetail').innerHTML=`<div class="panel"><div class="header-kicker">${esc(r.code)}</div><h1 class="detail-title">${esc(r.name)}</h1><span class="badge ${cls(r.rating)}">${esc(r.rating)}</span><h2>表示総合点　${r.total==null?'未評価':r.total.toFixed(1)}</h2></div><div class="detail-grid">${detailRows.map(([k,v])=>`<div class="detail-box"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join('')}</div><h2>株価履歴（保存データ）</h2><div class="chart-actions">${[['1M',22],['3M',66],['6M',132],['1Y',260]].map(([lab,n])=>`<button data-chartdays="${n}" ${n===260?'class="active"':''}>${lab}</button>`).join('')}</div><div id="detailChart">${priceChart(r.closeHistory,260)}</div><h2>割安度（点数に使った指標）</h2>${valBlock(r)}<h2>PERなどの推移</h2><div class="chart-actions">${[1,2,3].map(y=>`<button data-peryears="${y}" ${y===3?'class="active"':''}>過去${y}年</button>`).join('')}</div><div id="perChartBox">${perChart(r.perHistory,3)}</div><h2>各軸の評価</h2><div class="panel">${AXES.map(([k,l])=>{const v=num(r.axes?.[k]?.score);return`<div class="axis"><span class="axis-name">${esc(l)}</span><span class="bar"><span style="width:${v==null?0:v}%"></span></span><span class="axis-val">${v==null?'—':v.toFixed(0)}</span></div>`}).join('')}</div><h2>決算・IRの記録</h2><div class="panel">${irDetails(r.irDetail)}</div>`;$$('[data-peryears]').forEach(b=>b.onclick=()=>{$$('[data-peryears]').forEach(x=>x.classList.toggle('active',x===b));$('#perChartBox').innerHTML=perChart(r.perHistory,Number(b.dataset.peryears))});$$('[data-chartdays]').forEach(b=>b.onclick=()=>{$$('[data-chartdays]').forEach(x=>x.classList.toggle('active',x===b));$('#detailChart').innerHTML=priceChart(r.closeHistory,Number(b.dataset.chartdays))})}
+function renderDetail(){const r=computed.find(v=>v.code===selectedCode);if(!r){$('#stockDetail').innerHTML='<div class="panel">銘柄を取得できません。</div>';return}const detailRows=[['基準終値',r.close==null?'未取得':`${nice(r.close)}円`],['目標価格',r.targetPrice==null?'未取得':`${nice(r.targetPrice)}円`],['損切り価格',r.stopPrice==null?'未取得':`${nice(r.stopPrice)}円`],['信用状態',r.creditState||'未取得'],['業種',r.industry||'未取得'],['財務判定',r.financeDecision||'未取得']];$('#stockDetail').innerHTML=`<div class="panel"><div class="header-kicker">${esc(r.code)}</div><h1 class="detail-title">${esc(r.name)}</h1><span class="badge ${cls(r.rating)}">${esc(r.rating)}</span><h2>表示総合点　${r.total==null?'未評価':r.total.toFixed(1)}</h2></div><div class="detail-grid">${detailRows.map(([k,v])=>`<div class="detail-box"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join('')}</div><h2>株価履歴（保存データ）</h2><div class="chart-actions">${[['1M',22],['3M',66],['6M',132],['1Y',260]].map(([lab,n])=>`<button data-chartdays="${n}" ${n===260?'class="active"':''}>${lab}</button>`).join('')}</div><div id="detailChart">${priceChart(r.closeHistory,260)}</div><h2>割安度（点数に使った指標）</h2>${valBlock(r)}<h2>PERなどの推移</h2><div class="chart-actions">${[1,2,3].map(y=>`<button data-peryears="${y}" ${y===3?'class="active"':''}>過去${y}年</button>`).join('')}</div><div id="perChartBox">${perChart(r.perHistory,3)}</div><h2>各軸の評価</h2><div class="panel">${AXES.map(([k,l])=>{const v=num(r.axes?.[k]?.score);return`<div class="axis"><span class="axis-name">${esc(l)}</span><span class="bar"><span style="width:${v==null?0:v}%"></span></span><span class="axis-val">${v==null?'—':v.toFixed(0)}</span></div>`}).join('')}</div><h2>決算・IRの記録</h2><div class="panel">${irDetails(r.irDetail)}</div>`;$$('[data-peryears]').forEach(b=>b.onclick=()=>{$$('[data-peryears]').forEach(x=>x.classList.toggle('active',x===b));$('#perChartBox').innerHTML=perChart(r.perHistory,Number(b.dataset.peryears))});$$('[data-chartdays]').forEach(b=>b.onclick=()=>{$$('[data-chartdays]').forEach(x=>x.classList.toggle('active',x===b));$('#detailChart').innerHTML=priceChart(r.closeHistory,Number(b.dataset.chartdays))});try{cardInDetail(r)}catch(e){}}
 function profiles(){try{const a=JSON.parse(localStorage.getItem('jq5a_named_profiles_v102')||'{}');return a&&typeof a==='object'&&!Array.isArray(a)?a:{}}catch{return {}}}
 function renderSavedProfiles(){const saved=profiles();$('#savedProfiles').innerHTML=Object.entries(saved).map(([name,values])=>`<div class="saved-profile"><span>★ ${esc(name)}</span><button data-load-name="${esc(name)}">適用</button></div>`).join('')||'<div class="muted">保存済みの設定はありません。</div>';$$('[data-load-name]').forEach(btn=>btn.onclick=()=>{const p=profiles()[btn.dataset.loadName];if(p)applyPreset(p)})}
 function saveProfile(){const name=$('#presetName').value.trim(),msg=$('#profileNotice');if(!name||name.length>60){msg.textContent='設定名を入力してください（60文字以内）。';return}const all=profiles();if(name in all||name in PRESETS){msg.textContent='同名の設定が存在します。別名で保存してください。';return}all[name]=weights();try{localStorage.setItem('jq5a_named_profiles_v102',JSON.stringify(all));msg.textContent=`「${name}」をこの携帯に保存しました。`;$('#presetName').value='';renderSavedProfiles()}catch(e){msg.textContent='保存できませんでした。ブラウザの保存設定を確認してください。'}}
@@ -126,7 +126,7 @@ function buildControls(){
  $$('[data-goto]').forEach(b=>b.onclick=()=>navigate(b.dataset.goto));
  renderSavedProfiles();updateTotal();
 }
-async function unlock(){const msg=$('#loginError');msg.textContent='';try{DATA=await decrypt($('#password').value);if(!Array.isArray(DATA.rows))throw Error('データの形式が不正です');$('#password').value='';$('#lock').classList.add('hidden');$('#app').classList.remove('hidden');$('#meta').textContent=`基準日 ${DATA.asOf||'未取得'} ／ 配信 ${String(DATA.generatedAt||'').replace('T',' ')}`;buildControls();recalc();navigate('home');try{freshOnUnlock()}catch(e2){}}catch(e){msg.textContent='パスワードが違うか、配信データを開けません。'+(String(e.message).includes('配信データ')?' data.binを確認してください。':'')}}
+async function unlock(){const msg=$('#loginError');msg.textContent='';try{DATA=await decrypt($('#password').value);if(!Array.isArray(DATA.rows))throw Error('データの形式が不正です');$('#password').value='';$('#lock').classList.add('hidden');$('#app').classList.remove('hidden');$('#meta').textContent=`基準日 ${DATA.asOf||'未取得'} ／ 配信 ${String(DATA.generatedAt||'').replace('T',' ')}`;buildControls();try{cardsInit()}catch(e3){}recalc();navigate('home');try{freshOnUnlock()}catch(e2){}}catch(e){msg.textContent='パスワードが違うか、配信データを開けません。'+(String(e.message).includes('配信データ')?' data.binを確認してください。':'')}}
 $('#unlock').onclick=unlock;$('#password').addEventListener('keydown',e=>{if(e.key==='Enter')unlock()});$('#logout').onclick=()=>{DATA=null;computed=[];$('#app').classList.add('hidden');$('#lock').classList.remove('hidden');try{freshOnLock()}catch(e2){}};
 // 旧版のローカルストレージに平文で保存されていた閲覧パスワードは破棄する。
 try{localStorage.removeItem('jq5a_pw')}catch{}
@@ -209,3 +209,85 @@ try{
  window.addEventListener('online',()=>freshCheck(true));
  setInterval(()=>{if(document.visibilityState==='visible'){freshRender();freshCheck(false)}},5*60*1000);
 }catch(e){}
+
+/* ===== 2026-12-03 追加（cards v1.0）：会社の中身（カード）と、総合の順位 =====
+   ・数字の順位＝PCのアプリが出した一覧（⑤-3〜⑤-6）の並び。ここでは作り直さない
+   ・会社の中身と環境の評価＝AIが調べて書いたカード（PCの data/company_cards）。無い会社は「未調査」と出し、数字の順位のまま並べる
+   ・総合の点＝数字の点×（1−重さ）＋環境の点×重さ。数字の点は対象の中の順位（1位100点〜最後0点）。PCの engine/cards.py と同じ式
+   ここで失敗しても、今までの画面は止めない（呼ぶ所は全部 try で囲む）。 */
+const CARD={kind:'seed',top:50,weight:30,dropSemi:false,code:null,from:'cards'};
+function cData(){return DATA&&DATA.cards?DATA.cards:null}
+function cCard(code){const c=cData();return c&&c.companies?(c.companies[code]||null):null}
+function cScore(v){if(v==null||v==='')return null;const x=Number(v);return Number.isFinite(x)?Math.max(-2,Math.min(2,x)):null}
+function cEnv(card){const c=cData();if(!c||!card||!card.env)return null;const v=(c.items||[]).map(it=>cScore((card.env[it.key]||{}).s)).filter(x=>x!=null);if(!v.length)return null;return Math.round((50+50*v.reduce((a,b)=>a+b,0)/(2*v.length))*10)/10}
+function cDep(card){const v=String(((card||{}).sens||{}).semi?.v||'');if(v.includes('強'))return '強い';if(v.includes('中')||v.includes('少し'))return '中';if(v.includes('薄')||v.includes('無'))return '薄い';return ''}
+function cReason(card,limit){const c=cData();if(!c||!card||!card.env)return '';const plus=[],minus=[];(c.items||[]).forEach((it,i)=>{const e=card.env[it.key]||{};const s=cScore(e.s);if(s==null||s===0)return;(s>0?plus:minus).push([-Math.abs(s),i,(s>0?'＋':'−')+String(e.why||it.label)])});const by=(a,b)=>a[0]-b[0]||a[1]-b[1];plus.sort(by);minus.sort(by);const rows=(plus.length&&minus.length)?[plus[0],minus[0]]:(plus.length?plus:minus);return rows.slice(0,limit||2).map(r=>r[2]).join('／')}
+function cHeld(){const c=cData();return new Set(((c&&c.lists&&c.lists.hold&&c.lists.hold.rows)||[]).map(r=>r.c))}
+/* 一覧（kind）に総合の順位を付ける。top＝数字の上位何社（0なら全部） */
+function cCombine(kind,top,weight,dropSemi){const c=cData();const L=c&&c.lists?c.lists[kind]:null;if(!L)return [];
+ let rows=[...(L.rows||[])].sort((a,b)=>a.r-b.r).map(r=>({code:r.c,name:r.n,ind:r.i,base:r.r,card:cCard(r.c)}));
+ rows.forEach(r=>{r.dep=cDep(r.card)});
+ if(dropSemi)rows=rows.filter(r=>r.dep!=='強い');
+ if(top>0)rows=rows.slice(0,top);
+ const n=rows.length,w=Math.max(0,Math.min(100,Number(weight)||0))/100;
+ rows.forEach((r,i)=>{r.pos=i+1;r.numPt=n===1?100:100*(1-i/(n-1));r.env=cEnv(r.card);r.done=r.env!=null;r.total=r.numPt*(1-w)+(r.env==null?50:r.env)*w});
+ rows.sort((a,b)=>(b.total-a.total)||(a.pos-b.pos));
+ rows.forEach((r,i)=>{r.rank=i+1;r.move=r.pos-r.rank;r.reason=r.done?cReason(r.card,2):'未調査（数字の順位のまま）'});
+ return rows}
+function cMove(v){return v>0?`<span class="cd-move up">↑${v}</span>`:v<0?`<span class="cd-move down">↓${-v}</span>`:'<span class="cd-move">→</span>'}
+function cRowHtml(r,held){return `<button class="cd-row" data-card="${esc(r.code)}"><span class="cd-rank"><b>${r.rank}</b><small>位</small></span><span class="cd-main"><b>${esc(r.code)}　${esc(r.name)}</b><small>${esc(r.ind||'業種未取得')}　／　数字 ${r.base}位 ${cMove(r.move)}${held.has(r.code)?' <span class="cd-tag held">持ち株</span>':''}${r.dep==='強い'?' <span class="cd-tag">半導体・AI頼り</span>':''}</small><span class="cd-why ${r.done?'':'none'}">${esc(r.reason)}</span></span><span class="cd-env ${r.done?'':'none'}">${r.done?`環境<b>${Math.round(r.env)}</b><small>${esc((r.card||{}).status||'仮')}</small>`:'未調査'}</span></button>`}
+function renderCards(){const c=cData(),box=$('#cardsResults'),info=$('#cardsInfo');if(!box)return;
+ if(!c){box.innerHTML='<div class="notice">会社のカードと一覧は、まだ配信されていません（PCのアプリを新しくしてから「すべて更新」を押すと入ります）。</div>';$('#cardsKinds').innerHTML='';const c0=$('#cardsCount');if(c0)c0.textContent='';info.textContent='';return}
+ $('#cardsKinds').innerHTML=(c.kinds||[]).map(k=>`<button data-cd-kind="${esc(k.key)}" ${k.key===CARD.kind?'class="active"':''}>${esc(k.label)}</button>`).join('');
+ $$('[data-cd-kind]').forEach(b=>b.onclick=()=>{CARD.kind=b.dataset.cdKind;renderCards()});
+ const L=(c.lists||{})[CARD.kind]||{rows:[]};const q=$('#cardsSearch').value.trim().toLowerCase();const held=cHeld();
+ const rows=cCombine(CARD.kind,CARD.kind==='hold'?0:CARD.top,CARD.weight,CARD.dropSemi);const done=rows.filter(r=>r.done).length;
+ const cnt=$('#cardsCount');if(cnt)cnt.innerHTML=`<b>${rows.length}社</b>（調査済み ${done}社・未調査 ${rows.length-done}社）　株価の日 ${esc(L.asOf?fDay(L.asOf):'未取得')}`;info.innerHTML=`<p>数字の順位（PCのアプリ）に、今の環境の評価（AIが調べたカード）を足した順位です。</p><p>総合の点＝数字の点×${100-CARD.weight}%＋環境の点×${CARD.weight}%。数字の点は、対象の中の順位（1位100点〜最後0点）。環境の点は、5つの項目の点（+2〜−2）の平均を50点を真ん中にして直した物。</p><p>未調査の会社は、環境50点（真ん中）で並べます。</p><p>環境の点の下の字：<b>確</b>＝会社の資料の本文で確かめた／<b>仮</b>＝会社ごとの決算の記事を確かめた／<b>下書き</b>＝会社ごとの記事はまだ確かめていない（アプリの決算の数字と業種の記事で書いた）。</p><p>数字の並び：${esc(L.order||'')}</p><p>元の一覧：${esc(L.file||'')}　／　カードの一番新しい調べた日 ${esc((c.meta||{}).newest||'—')}</p>`;
+ let show=rows;if(q){show=rows.filter(r=>(r.code+' '+r.name).toLowerCase().includes(q));
+  /* 検索は、対象の外の会社・一覧に無いカードも探す */
+  const seen=new Set(show.map(r=>r.code));const extra=[];
+  for(const k of Object.keys(c.lists||{}))for(const r of (c.lists[k].rows||[]))if(!seen.has(r.c)&&(r.c+' '+r.n).toLowerCase().includes(q)){seen.add(r.c);extra.push({code:r.c,name:r.n,ind:r.i})}
+  for(const code of Object.keys(c.companies||{}))if(!seen.has(code)&&(code+' '+(c.companies[code].name||'')).toLowerCase().includes(q)){seen.add(code);extra.push({code,name:c.companies[code].name||'',ind:''})}
+  box.innerHTML=(show.map(r=>cRowHtml(r,held)).join('')||'')+(extra.length?`<h2>対象の外で見つかった会社</h2>`+extra.slice(0,40).map(r=>`<button class="cd-row" data-card="${esc(r.code)}"><span class="cd-rank"><small>—</small></span><span class="cd-main"><b>${esc(r.code)}　${esc(r.name)}</b><small>${esc(r.ind||'')}</small></span><span class="cd-env ${cCard(r.code)?'':'none'}">${cCard(r.code)?'カードあり':'未調査'}</span></button>`).join(''):'')||'<div class="panel">該当する会社がありません。</div>';
+ }else box.innerHTML=show.map(r=>cRowHtml(r,held)).join('')||'<div class="panel">この一覧は、まだ配信されていません。</div>';
+ $$('#cardsResults [data-card]').forEach(b=>b.onclick=()=>openCard(b.dataset.card,'cards'))}
+function openCard(code,from){CARD.code=code;CARD.from=from||'cards';navigate('card')}
+function cName(code){const c=cData();const k=cCard(code);if(k&&k.name)return k.name;for(const key of Object.keys((c&&c.lists)||{})){const r=(c.lists[key].rows||[]).find(x=>x.c===code);if(r)return r.n}const r=computed.find(v=>v.code===code);return r?r.name:''}
+function cInd(code){const c=cData();for(const key of Object.keys((c&&c.lists)||{})){const r=(c.lists[key].rows||[]).find(x=>x.c===code);if(r&&r.i)return r.i}return ''}
+function cList(items,cls){const a=(items||[]).filter(x=>String(x||'').trim());return a.length?`<ul class="cd-ul ${cls||''}">${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p class="muted">記載なし</p>'}
+function cSources(card){const a=(card&&card.sources)||[];if(!a.length)return '<p class="muted">出所の記載なし</p>';return a.map(s=>{const t=esc(s.t||s.u||''),d=s.d?`（${esc(s.d)}）`:'';return `<div class="ir-item">${/^https?:\/\//.test(String(s.u||''))?`<a href="${esc(s.u)}" target="_blank" rel="noopener noreferrer">${t}</a>`:t}<span>${d}</span></div>`}).join('')}
+function cSector(key){const c=cData();const s=c&&c.sectors?c.sectors[key]:null;if(!s)return `<p class="muted">業種のカード「${esc(key)}」は、まだありません（未調査）。</p>`;
+ return `<div class="panel"><h2>${esc(s.name||key)}</h2><p class="muted">調べた日 ${esc(s.checked||'—')}</p>${s.now?`<p><b>今</b>　${esc(s.now)}</p>`:''}${s.future?`<p><b>これから</b>　${esc(s.future)}</p>`:''}<h3>追い風</h3>${cList(s.tail,'tail')}<h3>向かい風</h3>${cList(s.head,'head')}<details><summary>業種のカードの出所</summary>${cSources(s)}</details></div>`}
+function cScoreChip(s){if(s==null)return '<span class="cd-chip na">—</span>';const t=(s>0?'+':'')+s;return `<span class="cd-chip ${s>0?'pos':s<0?'neg':'zero'}">${t}</span>`}
+function renderCard(){const c=cData(),box=$('#cardDetail');if(!box)return;const code=CARD.code;if(!c||!code){box.innerHTML='<div class="panel">会社を選んでください。</div>';return}
+ const card=cCard(code),name=cName(code),ind=cInd(code),held=cHeld().has(code);const env=cEnv(card);
+ let h=`<div class="panel"><div class="cd-kicker">${esc(code)}${ind?'　'+esc(ind):''}</div><h1 class="detail-title">${esc(name)}</h1>${held?'<span class="cd-tag held">持ち株</span> ':''}${card?`<span class="badge neutral">調査済み（${esc(card.status||'仮')}）</span>`:'<span class="badge unknown">未調査</span>'}${card?`<p class="muted">調べた日 ${esc(card.checked||'—')}　／　調べの元：${esc(card.basis||'—')}　／　次に調べ直す時：${esc(card.next||'次の決算')}</p>`:''}</div>`;
+ if(!card)h+='<div class="notice">この会社は、まだ調べていません。総合の順位は、数字の順位のまま並べています。</div>';
+ else{
+  h+=`<h2>何の会社か</h2><div class="panel cd-text">${esc(card.what||'記載なし')}</div><h2>何で稼いでいるか</h2><div class="panel cd-text">${esc(card.earn||'記載なし')}</div>`;
+  h+=`<h2>今の追い風</h2><div class="panel">${cList(card.tail,'tail')}</div><h2>今の向かい風</h2><div class="panel">${cList(card.head,'head')}</div>`;
+  h+=`<h2>金利・円高・半導体に強いか弱いか</h2><div class="panel">${(c.sens||[]).map(it=>{const v=(card.sens||{})[it.key]||{};return `<div class="cd-line"><div class="cd-line-head"><span>${esc(it.label)}</span><b>${esc(v.v||'—')}</b></div>${v.why?`<small>${esc(v.why)}</small>`:''}</div>`}).join('')}</div>`;
+  h+=`<h2>環境の評価（5つ）</h2><div class="panel">${(c.items||[]).map(it=>{const e=(card.env||{})[it.key]||{};const s=cScore(e.s);return `<div class="cd-line"><div class="cd-line-head"><span>${esc(it.label)}</span>${cScoreChip(s)}</div>${e.why?`<small>${esc(e.why)}</small>`:(s==null?'<small>この会社には当てはまらない（平均に入れない）</small>':'')}</div>`}).join('')}<p class="cd-envline">環境の点　<b>${env==null?'—':env}</b>　<small>（50点が真ん中。+2 はっきり追い風 〜 −2 はっきり向かい風）</small></p></div>`}
+ /* 順位（入っている一覧ごと） */
+ const lines=[];for(const k of (c.kinds||[])){const L=(c.lists||{})[k.key];if(!L)continue;const base=(L.rows||[]).find(x=>x.c===code);if(!base)continue;const rows=cCombine(k.key,k.key==='hold'?0:CARD.top,CARD.weight,false);const hit=rows.find(x=>x.code===code);lines.push(`<div class="meta-row"><span>${esc(k.label)}</span><b>数字 ${base.r}位 → ${hit?`総合 ${hit.rank}位（${rows.length}社の中）`:`対象の外（数字の上位${CARD.top}社に入っていない）`}</b></div>`)}
+ if(lines.length)h+=`<h2>数字の順位と総合の順位</h2><div class="panel">${lines.join('')}<p class="muted">環境の重さ ${CARD.weight}%。</p></div>`;
+ const n=(c.nums||{})[code];if(n)h+=`<h2>主な数字（アプリ）</h2><div class="detail-grid">${Object.entries(n).map(([k,v])=>`<div class="detail-box"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join('')}</div><p class="muted">出所：${esc((c.numsInfo||{}).file||'')}</p>`;
+ if(card&&card.sector)h+=`<h2>業種の今</h2>${cSector(card.sector)}`;
+ if(card)h+=`<h2>出所</h2><div class="panel">${cSources(card)}</div>`;
+ if(computed.find(v=>v.code===code))h+=`<button class="wide-btn primary" id="cardToDetail">チャート・割安度など、数字の詳細を見る ›</button>`;
+ box.innerHTML=h;const b=$('#cardToDetail');if(b)b.onclick=()=>openDetail(code,'card')}
+/* 150社の詳細の一番上に、カードの要点を出す */
+function cardInDetail(r){const c=cData();const box=$('#stockDetail');if(!c||!box||!r)return;const old=$('#cardInDetail');if(old)old.remove();const card=cCard(r.code);const d=document.createElement('div');d.id='cardInDetail';d.className='panel cd-mini';
+ if(card){const env=cEnv(card);d.innerHTML=`<h2>何の会社か</h2><p class="cd-text">${esc(card.what||'')}</p>${cReason(card,2)?`<p class="cd-why">${esc(cReason(card,2))}</p>`:''}<p class="muted">環境の点 ${env==null?'—':env}　／　調べた日 ${esc(card.checked||'—')}（${esc(card.status||'仮')}）</p><button class="stock-action" id="detailToCard">会社の中身を全部見る ›</button>`}
+ else d.innerHTML='<h2>何の会社か</h2><p class="muted">この会社は、まだ調べていません（未調査）。</p>';
+ const first=box.firstElementChild;if(first)first.insertAdjacentElement('afterend',d);else box.appendChild(d);
+ const b=$('#detailToCard');if(b)b.onclick=()=>openCard(r.code,'detail')}
+function cardsInit(){const c=cData();const st=$('#cardsStatus');
+ if(st){if(c){st.textContent=`カード ${(c.meta||{}).nCompanies??0}社`;st.className='status ok'}else{st.textContent='未配信';st.className='status pending'}}
+ if(c&&c.defaults){CARD.top=Number(c.defaults.top)||50;CARD.weight=Number(c.defaults.weight)||30}
+ const t=$('#cardsTop'),w=$('#cardsWeight'),d=$('#cardsDropSemi'),q=$('#cardsSearch'),bk=$('#backCard');
+ if(t){t.value=String(CARD.top);t.onchange=()=>{CARD.top=Number(t.value)||50;renderCards()}}
+ if(w){w.value=String(CARD.weight);w.onchange=()=>{CARD.weight=Number(w.value)||0;renderCards()}}
+ if(d){d.checked=false;CARD.dropSemi=false;d.onchange=()=>{CARD.dropSemi=d.checked;renderCards()}}
+ if(q)q.oninput=()=>renderCards();
+ if(bk)bk.onclick=()=>{if(CARD.from==='detail'){navigate('detail');renderDetail()}else navigate('cards')}}
