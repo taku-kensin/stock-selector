@@ -33,6 +33,7 @@
       <h1>銘柄分析</h1>
       <p class="subhead">業種構造に合った分析を選択します。</p>
       <button id="goGeneral" class="category-card general"><span class="category-icon">▥</span><span><b>一般企業</b><small>既存150社の総合分析</small></span><span class="status ok">稼働中</span><span class="chevron">›</span></button>
+      <button id="goCards" class="category-card cards" data-goto="cards"><span class="category-icon">◎</span><span><b>会社の中身・総合順位</b><small>何の会社か／環境の評価を足した順位</small></span><span class="status ok" id="cardsStatus">—</span><span class="chevron">›</span></button>
       <button id="goRealestate" class="category-card estate"><span class="category-icon">▦</span><span><b>不動産</b><small>現在は既存150社内の不動産だけ表示</small></span><span class="status partial">一部対応</span><span class="chevron">›</span></button>
       <button id="goFinance" class="category-card finance"><span class="category-icon">▤</span><span><b>金融</b><small>銀行・証券・保険は⑤-Bの別分析</small></span><span class="status pending">未完成</span><span class="chevron">›</span></button>
       <div class="notice">不動産の特殊な財務分析と金融専用分析は未完成です。実装済みでない採点・判断は行いません。</div>
@@ -68,6 +69,26 @@
       <h1>150社一覧</h1><p class="subhead">銘柄名を選択すると実データの詳細画面が開きます。</p>
       <input id="listSearch" type="search" placeholder="銘柄名・コードを検索">
       <div id="listResults" class="list-results"></div>
+    </section>
+
+    <section id="pane-cards" class="pane hidden">
+      <h1>会社の中身・総合の順位</h1>
+      <p class="subhead">会社を押すと、何の会社かが開きます。</p>
+      <div id="cardsKinds" class="chart-actions cd-kinds"></div>
+      <input id="cardsSearch" type="search" placeholder="社名・コードで検索" aria-label="会社を検索">
+      <div class="cd-controls">
+        <label>対象 <select id="cardsTop"><option value="30">数字の上位30社</option><option value="50" selected>数字の上位50社</option><option value="100">数字の上位100社</option></select></label>
+        <label>環境の重さ <select id="cardsWeight"><option value="0">0%（数字だけ）</option><option value="20">20%</option><option value="30" selected>30%</option><option value="40">40%</option><option value="50">50%</option></select></label>
+      </div>
+      <label class="check cd-check"><input id="cardsDropSemi" type="checkbox">半導体・AIに強く頼る会社を外す</label>
+      <div id="cardsCount" class="cd-count"></div>
+      <details class="cd-how"><summary>並べ方と、仮・下書きの意味</summary><div id="cardsInfo"></div></details>
+      <div id="cardsResults"></div>
+    </section>
+
+    <section id="pane-card" class="pane hidden">
+      <button class="back-link" id="backCard">‹ 戻る</button>
+      <div id="cardDetail"></div>
     </section>
 
     <section id="pane-detail" class="pane hidden">
@@ -111,6 +132,7 @@
   <nav id="bottomNav" class="bottom-nav" aria-label="画面切り替え">
     <button data-goto="home" class="active"><span>⌂</span>ホーム</button>
     <button data-goto="ranking"><span>▥</span>銘柄分析</button>
+    <button data-goto="cards"><span>◎</span>会社</button>
     <button data-goto="list"><span>☷</span>150社</button>
     <button data-goto="sector"><span>▤</span>セクター</button>
     <button data-goto="settings"><span>⚙</span>設定</button>
