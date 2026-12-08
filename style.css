@@ -61,3 +61,7 @@
 .cd-how p{margin:5px 0;line-height:1.55}
 #pane-cards .subhead{margin-bottom:8px}
 .cd-env small{display:block;font-size:10px;font-weight:750;color:#6a7c90;margin-top:1px}
+
+/* v0.16.9：AIの点検の判定 */
+.cd-ai{margin-top:10px;padding-top:8px;border-top:1px solid rgba(128,128,128,.25)}
+.cd-ai .cd-text{margin:6px 0 2px}
