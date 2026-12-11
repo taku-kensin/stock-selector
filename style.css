@@ -65,3 +65,6 @@
 /* v0.16.9：AIの点検の判定 */
 .cd-ai{margin-top:10px;padding-top:8px;border-top:1px solid rgba(128,128,128,.25)}
 .cd-ai .cd-text{margin:6px 0 2px}
+
+/* v0.16.10：決算の見直し */
+.er-line span{font-size:12px;color:#5F5E5A;line-height:1.5}
